@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "Stedel Gym",
-  "short_name": "Gym",
+  "short_name": "Stedel Gym",
   "description": "Free training log: weekly plan, lifts with suggested weights, rest timer, runs, HIIT and progress. No ads, no account.",
   "start_url": "./",
   "scope": "./",

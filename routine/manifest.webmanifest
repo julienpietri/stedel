@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "Stedel Routine",
-  "short_name": "Routine",
+  "short_name": "Stedel Routine",
   "description": "Free daily habit tracker. Tick off habits, keep your streaks, plan days off. No ads, no account.",
   "start_url": "./",
   "scope": "./",

@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "Stedel Breathe",
-  "short_name": "Breathe",
+  "short_name": "Stedel Breathe",
   "description": "Free breathing and meditation. 5 seconds in, 5 seconds out. No ads, no account.",
   "start_url": "./",
   "scope": "./",
