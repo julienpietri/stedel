@@ -7,6 +7,8 @@ Off unless the person turns them on in Routine > Settings.
 reminder is due. No habits, no names, no IP addresses, no request logs. Turning reminders off deletes the row.
 The push is empty: the phone writes the text itself.
 
+Routine checks in once a day when it's opened (`POST /on` with the same address and time zone). The answer says whether the server still had that address. If the push service had reported it gone, the server deleted it, and the phone swaps in a fresh address.
+
 - `src/index.js`: the Cloudflare Worker (`GET /key`, `POST /on`, `POST /off`, `GET /stats`, and a job every minute that sends what's due)
 - `schema.sql`: the D1 tables
 - `keys.mjs`: makes the push key pair once, straight into a Cloudflare secret

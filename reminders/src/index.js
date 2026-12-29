@@ -37,12 +37,17 @@ export default {
         const { endpoint, tz } = await body(req);
         if (!okEndpoint(endpoint) || !okZone(tz)) return json({ error: 'bad request' }, 400, cors);
         const next = nextDue(tz, Date.now());
-        // Same phone again (the app checks in when opened): keep its schedule unless the time zone changed.
-        await env.DB.prepare(
-          'INSERT INTO subs (endpoint, tz, next_at) VALUES (?1, ?2, ?3) ' +
-          'ON CONFLICT(endpoint) DO UPDATE SET next_at = CASE WHEN subs.tz = excluded.tz THEN subs.next_at ELSE excluded.next_at END, tz = excluded.tz'
-        ).bind(endpoint, tz, next).run();
-        return json({ ok: true }, 200, cors);
+        // Same phone again (the app checks in once a day when opened): keep its schedule unless the time zone changed.
+        // `known` tells the phone whether this address was still here. If the push service had said it was gone,
+        // it was deleted, so the phone knows to get a fresh address.
+        const [had] = await env.DB.batch([
+          env.DB.prepare('SELECT 1 AS k FROM subs WHERE endpoint = ?1').bind(endpoint),
+          env.DB.prepare(
+            'INSERT INTO subs (endpoint, tz, next_at) VALUES (?1, ?2, ?3) ' +
+            'ON CONFLICT(endpoint) DO UPDATE SET next_at = CASE WHEN subs.tz = excluded.tz THEN subs.next_at ELSE excluded.next_at END, tz = excluded.tz'
+          ).bind(endpoint, tz, next),
+        ]);
+        return json({ ok: true, known: had.results.length > 0 }, 200, cors);
       }
       if (req.method === 'POST' && url.pathname === '/off') {
         const { endpoint } = await body(req);

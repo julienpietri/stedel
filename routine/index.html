@@ -722,7 +722,7 @@ function rmTurnOn(){
  msg('Asking your phone…');
  swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(REM.key)}).then(sub=>{
   const z=zone();
-  return rmPost('/on',{endpoint:sub.endpoint,tz:z}).then(()=>{rmSave({on:true,ep:sub.endpoint,tz:z});closeSheet();toast('Reminders on: 12:00 and 20:00.')},
+  return rmPost('/on',{endpoint:sub.endpoint,tz:z}).then(()=>{rmSave({on:true,ep:sub.endpoint,tz:z,ck:today()});closeSheet();toast('Reminders on: 12:00 and 20:00.')},
    e=>{sub.unsubscribe().catch(()=>{});throw e})
  }).catch(e=>{
   if(window.Notification&&Notification.permission==='denied')msg('Notifications are blocked for Routine. Allow them in your phone’s settings, then try again.');
@@ -733,17 +733,25 @@ function rmTurnOff(){
  if(swReg)swReg.pushManager.getSubscription().then(sub=>{if(!sub)return;
   // Delete the address on the server; if this phone is offline, the push service tells the server it's gone next time.
   rmPost('/off',{endpoint:sub.endpoint}).catch(()=>{});return sub.unsubscribe()}).catch(()=>{})}
-// When the app opens: only contact the server if something changed (new push address or new time zone).
+// When the app opens: check in with the server once a day, or sooner if the push address or time zone changed.
+// It sends the same two things the server already keeps. If the server no longer has this address (the push
+// service told it the address was gone, e.g. after an app update), the phone gets a fresh one and registers it.
+const rmSub=()=>swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(REM.key)});
 function rmCheck(){
  const r=rmGet();if(!rmReady()||!r||!r.on||!swReg)return;
+ const off=()=>{rmSave(null);toast('Reminders stopped on this phone. Turn them on again in Settings.')};
  swReg.pushManager.getSubscription().then(sub=>{
   if(sub)return sub;
   if(!window.Notification||Notification.permission!=='granted')return null;
-  return swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(REM.key)}).catch(()=>null)
+  return rmSub().catch(()=>null)
  }).then(sub=>{
-  if(!sub){rmSave(null);toast('Reminders were switched off on this phone.');return}
-  const z=zone();if(sub.endpoint===r.ep&&z===r.tz)return;
-  return rmPost('/on',{endpoint:sub.endpoint,tz:z}).then(()=>rmSave({on:true,ep:sub.endpoint,tz:z}))
+  if(!sub){off();return}
+  const z=zone(),d=today();if(sub.endpoint===r.ep&&z===r.tz&&r.ck===d)return;
+  return rmPost('/on',{endpoint:sub.endpoint,tz:z}).then(x=>x.json()).then(res=>{
+   if(res&&res.known===false&&sub.endpoint===r.ep){
+    // The server dropped this address because it stopped working: swap it for a fresh one.
+    return sub.unsubscribe().catch(()=>{}).then(rmSub).then(ns=>rmPost('/on',{endpoint:ns.endpoint,tz:z}).then(()=>rmSave({on:true,ep:ns.endpoint,tz:z,ck:d})),off)}
+   rmSave({on:true,ep:sub.endpoint,tz:z,ck:d})})
  }).catch(()=>{})}
 
 // Today's progress, kept on this phone only (in the browser's cache). When a reminder arrives, the service worker
@@ -753,7 +761,8 @@ function saveToday(){try{
  if(!('caches' in window))return;
  const t=today(),pz=pauseOn(t),due=pz?[]:habits().filter(h=>activeOn(h,t)&&scheduled(h,t));
  const left=due.filter(h=>{const x=status(h,t);return x!=='done'&&x!=='skip'}).length;
- const v=JSON.stringify({date:t,due:habits().length?due.length:-1,left}); // -1: no habits yet, so the usual reminderif(v===lastToday)return;lastToday=v;
+ const v=JSON.stringify({date:t,due:habits().length?due.length:-1,left}); // -1: no habits yet, so the usual reminder
+ if(v===lastToday)return;lastToday=v;
  caches.open('stedel-routine-state').then(c=>c.put(new URL('__today',new URL('./',location.href)).href,new Response(v,{headers:{'Content-Type':'application/json'}}))).catch(()=>{})
 }catch(e){}}
 
@@ -838,7 +847,7 @@ const route=()=>{const h=location.hash.slice(1);st.view=VIEWS.includes(h)?h:'hab
 addEventListener('hashchange',()=>{closeSheet();route();render();scrollTo(0,0)});
 let lastDay=today();
 function dayCheck(){const t=today();if(t!==lastDay){lastDay=t;st.ym=[+t.slice(0,4),+t.slice(5,7)];st.yr=+t.slice(0,4)}render()}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){dayCheck();rmCheck()}});
 setInterval(()=>{if(today()!==lastDay)dayCheck()},60000);
 
 load();route();applyAp();render();renderInstall();
