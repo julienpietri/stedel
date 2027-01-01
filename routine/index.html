@@ -136,6 +136,7 @@ svg{flex:none}
 .sh-do p{flex:1;font-size:16px}
 .sh-x{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .sh-m{font-size:21px;line-height:28px;font-weight:700;margin-top:22px}
+.sh-nav{display:flex;align-items:center;gap:6px;margin-top:16px}.sh-nav .sh-m{flex:1;margin-top:0}
 .cal-h,.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px 4px;justify-items:center}
 .cal-h{margin-top:12px}.cal-h span{color:var(--soft);font-size:15px;padding-bottom:4px}
 .cd{position:relative;width:min(44px,100%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:16px;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -281,7 +282,7 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-inline-start:4px;padd
    <div class="side"><div><span>Today</span><b id="tdN">0</b></div><div><span>Longest</span><b id="bestN">0</b></div></div>
   </div>
   <p class="nudge" id="nudge"></p>
-  <div class="nav"><h2 id="mTitle"></h2><button class="nb" data-a="mprev" aria-label="Previous month"><svg class="ic"><use href="#i-left"/></svg></button><button class="nb" data-a="mnext" id="mnext" aria-label="Next month"><svg class="ic"><use href="#i-right"/></svg></button></div>
+  <div class="nav"><h2 id="mTitle"></h2></div>
   <p class="sum" id="mSum"></p>
   <div class="cards" id="cards"></div>
  </div>
@@ -493,8 +494,9 @@ function render(){
  if(st.view==='habits')renderHabits();else if(st.view==='stats')renderStats();else renderSettings();
  if((st.open||st.edit)&&!st.keepSheet)renderSheet();
  st.keepSheet=false;st.pop=null;safeLabels();saveToday()}
-function monthCtx(){
- const t=today(),[y,m]=st.ym,N=new Date(y,m,0).getDate(),first=y+'-'+pad(m)+'-01',last=y+'-'+pad(m)+'-'+pad(N);
+// The Habits screen always shows this month. A habit's calendar has its own month (st.ym), so past days can be fixed.
+function monthCtx(ym){
+ const t=today(),[y,m]=ym||[+t.slice(0,4),+t.slice(5,7)],N=new Date(y,m,0).getDate(),first=y+'-'+pad(m)+'-01',last=y+'-'+pad(m)+'-'+pad(N);
  return{t,y,m,N,first,last,off:(new Date(y,m-1,1).getDay()+6)%7}}
 function renderHabits(){
  const live=habits().filter(h=>!h.end);
@@ -510,7 +512,7 @@ function renderHabits(){
  $('#bestN').textContent=bestPerfect(firstStart(),t);
  $('#nudge').innerHTML=pz?'Paused until <b>'+fmtS(pz.to)+'</b>. Your streaks are safe. <button class="link" data-a="resume" data-p="'+esc(pz.id)+'">Resume now</button>':!due.length?'Day off today. Your streak is safe.':left===0?'All done for today. See you tomorrow.':'<b>'+left+' left</b> today'+(n?' to keep your '+n+'-day streak.':' to start a streak.');
  const c=monthCtx();
- $('#mTitle').textContent=MON[c.m-1]+' '+c.y;$('#mnext').disabled=c.last>=t;
+ $('#mTitle').textContent=MON[c.m-1]+' '+c.y;
  const hs=habits().filter(h=>h.start<=c.last&&(!h.end||h.end>=c.first));
  let D=0,E=0;hs.forEach(h=>{const a=tally(h,c.first,c.last);D+=a[0];E+=a[1]});
  $('#mSum').textContent=E?D+' of '+E+' · '+Math.round(D/E*100)+'%':c.first>t?'':'Nothing due yet this month.';
@@ -539,7 +541,7 @@ function renderSheet(){
  if(st.sheet==='rem')return renderRemSheet();
  if(st.edit)return renderEdit();
  const h=hab(st.open);if(!h){closeSheet();return}
- const c=monthCtx(),t=c.t,id=esc(h.id),cnt=h.kind==='count',v=val(h,t),s=status(h,t);
+ const c=monthCtx(st.ym),t=c.t,id=esc(h.id),cnt=h.kind==='count',v=val(h,t),s=status(h,t);
  let cal='<span class="cd c-out"></span>'.repeat(c.off);
  for(let i=1;i<=c.N;i++){
   const d=c.y+'-'+pad(c.m)+'-'+pad(i),k=cell(h,d,t);
@@ -550,7 +552,7 @@ function renderSheet(){
  $('#shBody').innerHTML=
   '<div class="sh-top"><div><h2 id="shTitle">'+esc(h.name)+'</h2><span>'+esc(daysText(h.days))+'</span></div>'+flame(streak(h))+closeBtn+'</div>'+
   '<div class="sh-do">'+ckBtn(h,t)+'<p>'+esc(capText(h,t))+'</p></div>'+(x?'<div class="sh-x">'+x+'</div>':'')+
-  '<p class="sh-m">'+MON[c.m-1]+' '+c.y+'</p>'+
+  '<div class="sh-nav"><p class="sh-m">'+MON[c.m-1]+' '+c.y+'</p><button class="nb" data-a="mprev" aria-label="Previous month"'+(String(h.start).slice(0,7)>=c.first.slice(0,7)?' disabled':'')+'>'+ico('left')+'</button><button class="nb" data-a="mnext" aria-label="Next month"'+(c.last>=t?' disabled':'')+'>'+ico('right')+'</button></div>'+
   '<div class="cal-h" aria-hidden="true">'+ORDER.map(d=>'<span>'+DSH[d][0]+'</span>').join('')+'</div><div class="cal-g">'+cal+'</div>'+
   '<p class="hst">'+tl[0]+' of '+tl[1]+' this month'+(tl[1]?' · '+Math.round(tl[0]/tl[1]*100)+'%':'')+' · Longest streak '+best(h,h.start,t)+'</p>'+
   '<div class="legend"><span><i class="ld"></i>Done</span><span><i>×</i>Missed</span><span><i>›</i>Skipped</span><span><i>•</i>Day off</span><span><i>–</i>Paused</span></div>'+
@@ -558,7 +560,7 @@ function renderSheet(){
   '<button class="btn wide sh-end" data-a="editthis" data-h="'+id+'">Edit habit</button>'}
 let lastFocus=null;
 function openSheet(id,edit){
- lastFocus=document.activeElement;st.sheet=null;if(edit){st.edit=id;st.open=null}else{st.open=id;st.edit=null}
+ lastFocus=document.activeElement;st.sheet=null;if(edit){st.edit=id;st.open=null}else{st.open=id;st.edit=null;const t=today();st.ym=[+t.slice(0,4),+t.slice(5,7)]}
  const sh=$('#sheet');sh.hidden=false;renderSheet();document.body.style.overflow='hidden';
  requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add('on')));
  setTimeout(()=>{const b=sh.querySelector('[data-a="close"].x');if(b)b.focus({preventScroll:true})},60)}
