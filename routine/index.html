@@ -164,7 +164,10 @@ button.cd:hover{background:var(--surface)}
 .l{display:grid;gap:6px;font-size:14px;color:var(--soft)}
 input,select{font-size:16px;min-height:48px;border:1px solid var(--divider);border-radius:14px;padding:0 14px;background:var(--canvas);color:var(--ink);width:100%}
 :root.dark input,:root.dark select{background:var(--surface)}
-input[type=date]{min-width:0}
+input[type=date]{min-width:0;padding:0 12px}
+/* Keep the whole date visible in half-width boxes: a smaller calendar icon, and none on phones, where tapping the box opens the picker anyway. */
+input[type=date]::-webkit-calendar-picker-indicator{margin-inline-start:4px;padding:0;width:16px;height:16px}
+@media (hover:none) and (pointer:coarse){input[type=date]::-webkit-calendar-picker-indicator{display:none}}
 .dlab{font-size:14px;color:var(--soft);margin-bottom:8px}
 .dchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dchip{width:40px;height:40px;border-radius:50%;border:1px solid var(--divider);font-weight:700;font-size:15px;color:var(--soft)}
@@ -699,7 +702,7 @@ const rmCan=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notifica
 const rmGet=()=>{try{return JSON.parse(localStorage.getItem(RMK)||'null')}catch(e){return null}};
 const rmIsOn=()=>{const r=rmGet();return !!(r&&r.on)};
 function rmSave(v){try{v?localStorage.setItem(RMK,JSON.stringify(v)):localStorage.removeItem(RMK)}catch(e){}renderRemRow()}
-function renderRemRow(){const b=$('#rmSw'),o=$('#rmOld');if(!b)return;b.hidden=!rmReady();o.hidden=rmReady();b.setAttribute('aria-checked',String(rmIsOn()))}
+function renderRemRow(){const b=$('#rmSw'),o=$('#rmOld');if(!b)return;b.hidden=!rmReady();o.hidden=rmReady();b.setAttribute('aria-checked',String(rmIsOn()));const sm=b.querySelector('small');if(sm)sm.textContent=rmIsOn()?'12:00 and 20:00':'12:00 and 20:00 · off unless you turn it on'}
 const zone=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}};
 const u8=k=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((k.length+3)%4)),c=>c.charCodeAt(0));
 const rmPost=(path,body)=>fetch(REM.url+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('server');return r});
